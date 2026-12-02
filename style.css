@@ -821,6 +821,12 @@ button {
     display: none !important;
 }
 
+/* O painel permanece inacessível até a autenticação ser concluída. */
+body.auth-locked .app {
+    visibility: hidden;
+    pointer-events: none;
+}
+
 
 /* =====================================================
    19. RELATÓRIOS
