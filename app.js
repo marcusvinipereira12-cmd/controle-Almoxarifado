@@ -26,7 +26,15 @@ async function iniciarSupabase(){
     try{
         const cfg=getSupabaseConfig();
         if(!window.supabase?.createClient) throw new Error("A biblioteca do Supabase não foi carregada.");
-        supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey);
+        supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{
+            auth: {
+                // A sessão existe somente enquanto esta página estiver aberta.
+                // Ao abrir/recarregar o site, o usuário precisará autenticar novamente.
+                persistSession: false,
+                autoRefreshToken: true,
+                detectSessionInUrl: false
+            }
+        });
         const {data:{session},error}=await supabaseClient.auth.getSession();
         if(error) throw error;
         if(session) await validarUsuarioESincronizar(session.user);
@@ -43,7 +51,13 @@ async function loginSupabase(){
     try{
         if(!supabaseClient) {
             const cfg=getSupabaseConfig();
-            supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey);
+            supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{
+                auth: {
+                    persistSession: false,
+                    autoRefreshToken: true,
+                    detectSessionInUrl: false
+                }
+            });
         }
         btn.disabled=true;btn.textContent="Entrando...";
         const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
@@ -66,6 +80,7 @@ async function validarUsuarioESincronizar(user){
     currentUser={id:user.id,name:perfil.nome,email:perfil.email,role:perfil.perfil};
     await carregarDadosSupabase();
     document.getElementById("loginScreen").classList.add("hidden");
+    document.body.classList.remove("auth-locked");
     document.querySelector(".profile b").textContent=currentUser.name;
     document.querySelector(".profile small").textContent=currentUser.role==="administrador"?"Administrador":"Servidor";
     document.querySelector(".top-right span").innerHTML='<i class="status-dot"></i>Conectado ao Supabase';
@@ -142,12 +157,15 @@ async function salvarMaterialNoSupabase(obj){
     await carregarDadosSupabase();
 }
 async function sairSupabase(){
+    document.body.classList.add("auth-locked");
+    document.getElementById("loginScreen").classList.remove("hidden");
     if(supabaseClient) await supabaseClient.auth.signOut();
     currentUser=null;inventory=[];users=[];categories=[];cautions=[];
     document.getElementById("loginScreen").classList.remove("hidden");
 }
 
 function go(p) {
+    if (!currentUser) return;
     if (p !== "categories") {
         selectedCategory = null;
     }
@@ -181,7 +199,7 @@ document.getElementById("loginPass").addEventListener("keydown",e=>{if(e.key==="
 document.getElementById("modalClose").onclick=closeModal;document.getElementById("modalBack").onclick=e=>{if(e.target.id==="modalBack")closeModal()};
 function openModal(title,body,foot){document.getElementById("modalTitle").textContent=title;document.getElementById("modalBody").innerHTML=body;document.getElementById("modalFoot").innerHTML=foot;document.getElementById("modalBack").classList.add("show")}
 function closeModal(){document.getElementById("modalBack").classList.remove("show")}
-function render(){let el=document.getElementById("content");if(page==="dashboard")el.innerHTML=dashboard();if(page==="inventory")el.innerHTML=inventoryPage();if(page==="categories")el.innerHTML=categoriesPage();if(page==="cautions")el.innerHTML=cautionsPage();if(page==="reports")el.innerHTML=reportsPage();if(page==="users")el.innerHTML=usersPage();bindPage()}
+function render(){if(!currentUser)return;let el=document.getElementById("content");if(page==="dashboard")el.innerHTML=dashboard();if(page==="inventory")el.innerHTML=inventoryPage();if(page==="categories")el.innerHTML=categoriesPage();if(page==="cautions")el.innerHTML=cautionsPage();if(page==="reports")el.innerHTML=reportsPage();if(page==="users")el.innerHTML=usersPage();bindPage()}
 function dashboard(){let damaged=inventory.filter(i=>i.condition!=="Bom").length,borrowed=activeC().length;let cats=[...new Set(inventory.map(i=>i.category))].slice(0,5);return `
 <div class="page-head"><div><div class="eyebrow">ALMOXARIFADO · DRPC-RO</div><h1>Visão geral</h1><p>Acompanhe a situação dos materiais e das movimentações do Cerimonial.</p></div><button class="btn primary" data-action="new-item">＋ Cadastrar material</button></div>
 <div class="cards">
